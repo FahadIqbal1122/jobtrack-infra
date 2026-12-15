@@ -1,0 +1,11 @@
+# Provider plugins (downloaded by terraform init, big)
+.terraform/
+
+# State files (can contain secrets)
+*.tfstate
+*.tfstate.*
+
+# Personal Values
+*.tfvars
+
+crash.log
