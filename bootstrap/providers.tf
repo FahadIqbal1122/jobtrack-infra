@@ -3,7 +3,7 @@ provider "aws" {
 
   default_tags {
     tags = {
-      project   = "jobtrack"
+      Project   = "jobtrack"
       Env       = "shared"
       ManagedBy = "terraform"
     }
