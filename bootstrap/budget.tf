@@ -15,6 +15,9 @@ resource "aws_budgets_budget" "monthly" {
   limit_amount = tostring(var.monthly_budget_usd)
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
+  cost_types {
+    include_credit = false
+  }
 
   dynamic "notification" {
     for_each = local.budget_alerts
