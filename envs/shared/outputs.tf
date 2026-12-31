@@ -5,3 +5,8 @@ output "repository_urls" {
 output "registry_url" {
   value = module.registry.registry_url
 }
+
+output "github_role_arn" {
+  description = "Role GitHub Actions assumes (put in the app repo as AWS_ROLE_ARN)"
+  value       = aws_iam_role.github_ecr_push.arn
+}
