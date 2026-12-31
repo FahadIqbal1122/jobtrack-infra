@@ -10,3 +10,18 @@ module "network" {
 
   enable_nat_gateway = var.enable_nat_gateway
 }
+
+module "database" {
+  source = "../../modules/database"
+
+  name                 = "jobtrack-dev"
+  vpc_id               = module.network.vpc_id
+  db_subnet_group_name = module.network.database_subnet_group_name
+  allowed_cidr_blocks  = [module.network.vpc_cidr_block]
+
+  instance_class        = "db.t4g.micro"
+  multi_az              = false
+  backup_retention_days = 1
+  deletion_protection   = false
+  skip_final_snapshot   = true
+}

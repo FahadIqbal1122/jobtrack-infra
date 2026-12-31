@@ -27,3 +27,7 @@ output "database_subnet_group_name" {
   description = "DB subnet group for RDS"
   value       = module.vpc.database_subnet_group_name
 }
+output "vpc_cidr_block" {
+  description = "IP range of the VPC"
+  value       = module.vpc.vpc_cidr_block
+}
