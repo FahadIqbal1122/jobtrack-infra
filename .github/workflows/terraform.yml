@@ -1,0 +1,90 @@
+name: Terraform
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # for the read-only plan role (OIDC)
+
+concurrency:
+  group: tf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------- 1. Formatting (whole repo) ----------
+  fmt:
+    name: terraform fmt
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2" # same as your laptop
+      - run: terraform fmt -check -recursive -diff
+
+  # ---------- 2. Validate every root module — no AWS needed ----------
+  validate:
+    name: validate (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [bootstrap, envs/shared, envs/dev]
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+      - run: terraform init -backend=false -input=false # download providers/modules, skip S3 state
+      - run: terraform validate
+
+  # ---------- 3. Plan against real AWS (read-only) ----------
+  plan:
+    name: plan (${{ matrix.dir }})
+    needs: validate # only if validate passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [envs/shared, envs/dev] 
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+        shell: bash # = bash -eo pipefail: a failing plan fails the step even through "| tee"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false # plain terraform output
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - run: terraform init -input=false
+
+      # -lock=false: plan only reads, so the role needs no write access to the state bucket
+      - name: terraform plan
+        run: terraform plan -lock=false -input=false -no-color | tee plan.txt
+
+      # Put the plan on the run's Summary page, so a reviewer sees it without digging in logs
+      - name: Plan → summary
+        if: always()
+        run: |
+          {
+            echo "### Plan: \`${{ matrix.dir }}\`"
+            echo '```'
+            grep -E '^(Plan:|No changes|  # )' plan.txt || tail -20 plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
